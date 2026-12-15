@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#e3120b">
+<title>Live interpreter</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#121212;--mute:#5b6870;--panel:#e3ecf0;--line:#cfdbe1;--red:#e3120b;--slate:#2e6f8e}
+@media (prefers-color-scheme:dark){:root{--bg:#10191e;--ink:#eef2f4;--mute:#9fb0b9;--panel:#1a2830;--line:#2a3a44;--red:#ff4a3d;--slate:#6fb3d4}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{border-top:6px solid var(--red);padding:10px 16px;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:900px;margin:0 auto}
+h1{font:600 24px/1.1 Georgia,serif;margin:0}
+#gear{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end;max-width:900px;margin:8px auto 0}
+.side{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}
+.side select{height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;font-weight:600;color:var(--ink)}
+#selA{border-color:var(--slate)}#selB{border-color:var(--red)}
+#swap{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:20px}
+#settings{display:none;max-width:900px;margin:10px auto 0;background:var(--panel);border-radius:12px;padding:12px;font-size:14px;gap:8px;flex-direction:column}
+#settings.show{display:flex}
+#settings label{display:flex;flex-direction:column;gap:4px}
+#settings input,#settings select{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+#settings .chk{flex-direction:row;align-items:center;gap:8px}
+#settings .chk input{height:auto}
+#log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#log>*{max-width:900px;width:100%;margin-inline:auto}
+.empty{background:var(--panel);border-radius:14px;padding:14px 16px 4px}
+.empty h2{font:600 20px/1.2 Georgia,serif;margin:0 0 6px}
+.empty ol{margin:0;padding-left:20px}.empty li{margin-bottom:6px}
+.turn{border-radius:14px;padding:10px 14px;background:var(--panel);border-inline-start:6px solid var(--slate);max-width:640px!important;margin-inline:0 auto!important}
+.turn.b{border-inline-start-color:var(--red);margin-inline:auto 0!important}
+.src{font-size:14px;color:var(--mute)}
+.tr{font-size:clamp(19px,5vw,24px);line-height:1.3;margin-top:2px;font-weight:500}
+.tr.wait{color:var(--mute);font-style:italic}.tr.err{color:var(--red);font-size:16px}
+.acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.acts button{min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:14px}
+footer{border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+.foot{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+#live{min-height:22px;color:var(--mute);font-style:italic;overflow-wrap:anywhere}
+#status{font-size:13px;color:var(--mute);min-height:18px}
+.mics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mic{height:72px;border-radius:16px;border:0;color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px}
+.mic svg{width:26px;height:26px;flex:none}
+#micA{background:var(--slate)}#micB{background:var(--red)}
+.mic.on{animation:pulse 1.3s infinite;filter:brightness(.85)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,0,0,.35)}70%{box-shadow:0 0 0 14px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+.typerow{display:flex;gap:6px}
+#txt{flex:1;min-height:44px;max-height:110px;resize:none;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px;line-height:1.4}
+#who{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 6px;font-size:14px}
+#send{height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);padding:0 14px;font-weight:600}
+#big{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:10;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#big.show{display:flex}
+#bigTxt{flex:1;display:grid;place-items:center;text-align:center;font:600 clamp(30px,9vw,64px)/1.15 Georgia,serif;overflow:auto;transition:transform .3s}
+#big.flip #bigTxt{transform:rotate(180deg)}
+#bigLang{text-align:center;color:var(--mute);font-size:14px}
+.bigActs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bigActs button{height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Live interpreter</h1><button id="gear" aria-expanded="false" aria-controls="settings">Settings</button></div>
+  <div class="pair">
+    <label class="side">Person A<select id="selA"></select></label>
+    <button id="swap" aria-label="Swap languages">⇄</button>
+    <label class="side">Person B<select id="selB"></select></label>
+  </div>
+  <div id="settings">
+    <label class="chk"><input type="checkbox" id="auto" checked> Speak translations aloud</label>
+    <label class="chk"><input type="checkbox" id="cont" checked> Hands-free: after each translation, listen for the other person</label>
+    <label>Speech speed<select id="rate"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option></select></label>
+    <label>Translation service<select id="prov"><option value="mm">MyMemory (free, no signup)</option><option value="lt">LibreTranslate (your own server)</option></select></label>
+    <label id="emailWrap">Email for MyMemory (optional, raises the free daily limit from 5,000 to 50,000 characters)<input id="email" type="email" placeholder="you@example.com" autocomplete="email"></label>
+    <label id="ltWrap" hidden>LibreTranslate URL<input id="lturl" type="url" placeholder="https://translate.example.com"></label>
+    <label id="ltKeyWrap" hidden>LibreTranslate API key (if your server needs one)<input id="ltkey" type="text"></label>
+  </div>
+</header>
+
+<main id="log" aria-live="polite">
+  <div class="empty" id="empty">
+    <h2>Tap a mic and speak</h2>
+    <ol>
+      <li>Pick both languages above.</li>
+      <li>Tap the mic for whoever is speaking. It stops when they pause, translates, and reads it aloud.</li>
+      <li>With hands-free on, it then listens to the other person automatically.</li>
+      <li>"Show large" puts a translation full screen, with a flip button for the person opposite.</li>
+    </ol>
+  </div>
+</main>
+
+<footer>
+  <div class="foot">
+    <div id="live" dir="auto"></div>
+    <div class="mics">
+      <button class="mic" id="micA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="labA">A</span></button>
+      <button class="mic" id="micB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="labB">B</span></button>
+    </div>
+    <form class="typerow" id="form">
+      <select id="who" aria-label="Typed text language"><option value="A">A</option><option value="B">B</option></select>
+      <textarea id="txt" rows="1" dir="auto" placeholder="Or type…" aria-label="Type a phrase"></textarea>
+      <button id="send" type="submit">Go</button>
+    </form>
+    <div id="status" role="status"></div>
+  </div>
+</footer>
+
+<div id="big" role="dialog" aria-modal="true" aria-label="Large translation">
+  <div id="bigLang"></div>
+  <div id="bigTxt" dir="auto"></div>
+  <div class="bigActs"><button id="bigFlip">Flip</button><button id="bigSay">Speak</button><button id="bigClose">Close</button></div>
+</div>
+
+<script>
+{
+// code: [English name, native name, speech/voice BCP-47, MyMemory code, LibreTranslate code]
+const LANGS={
+ar:["Arabic","العربية","ar-SA","ar","ar"],bn:["Bengali","বাংলা","bn-IN","bn","bn"],yue:["Cantonese","粵語","zh-HK","zh-TW","zt"],
+zh:["Chinese (Mandarin)","中文","zh-CN","zh-CN","zh"],nl:["Dutch","Nederlands","nl-NL","nl","nl"],en:["English","English","en-US","en","en"],
+fil:["Filipino","Filipino","fil-PH","tl","tl"],fr:["French","Français","fr-FR","fr","fr"],de:["German","Deutsch","de-DE","de","de"],
+el:["Greek","Ελληνικά","el-GR","el","el"],gu:["Gujarati","ગુજરાતી","gu-IN","gu","gu"],he:["Hebrew","עברית","he-IL","he","he"],
+hi:["Hindi","हिन्दी","hi-IN","hi","hi"],id:["Indonesian","Bahasa Indonesia","id-ID","id","id"],it:["Italian","Italiano","it-IT","it","it"],
+ja:["Japanese","日本語","ja-JP","ja","ja"],ko:["Korean","한국어","ko-KR","ko","ko"],ms:["Malay","Bahasa Melayu","ms-MY","ms","ms"],
+mr:["Marathi","मराठी","mr-IN","mr","mr"],fa:["Persian","فارسی","fa-IR","fa","fa"],pl:["Polish","Polski","pl-PL","pl","pl"],
+pt:["Portuguese","Português","pt-PT","pt","pt"],pa:["Punjabi","ਪੰਜਾਬੀ","pa-IN","pa","pa"],ro:["Romanian","Română","ro-RO","ro","ro"],
+ru:["Russian","Русский","ru-RU","ru","ru"],es:["Spanish","Español","es-ES","es","es"],sw:["Swahili","Kiswahili","sw-KE","sw","sw"],
+ta:["Tamil","தமிழ்","ta-IN","ta","ta"],te:["Telugu","తెలుగు","te-IN","te","te"],th:["Thai","ไทย","th-TH","th","th"],
+tr:["Turkish","Türkçe","tr-TR","tr","tr"],uk:["Ukrainian","Українська","uk-UA","uk","uk"],ur:["Urdu","اردو","ur-PK","ur","ur"],
+vi:["Vietnamese","Tiếng Việt","vi-VN","vi","vi"]};
+const ALT={pt:["pt-BR"],es:["es-MX","es-US"],ar:["ar-EG","ar-AE","ar"],he:["iw-IL","he","iw"],fil:["tl-PH","fil","tl"],yue:["yue-HK","zh-yue","yue"],zh:["zh-TW","cmn-CN"],ms:["ms"],en:["en-GB","en-AU"]};
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("li_"+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("li_"+k,v)}catch(e){}}};
+let A=store.get("A","en"),B=store.get("B","vi");if(!LANGS[A])A="en";if(!LANGS[B])B="vi";
+const status=t=>{$("status").textContent=t||""};
+
+/* ----- settings ----- */
+const opts=Object.entries(LANGS).map(([c,[n,nat]])=>`<option value="${c}">${n}${nat!==n?" · "+nat:""}</option>`).join("");
+$("selA").innerHTML=opts;$("selB").innerHTML=opts;
+for(const [id,key,def] of [["auto","auto","1"],["cont","cont","1"]])$(id).checked=store.get(key,def)==="1";
+$("rate").value=store.get("rate","1");$("prov").value=store.get("prov","mm");
+$("email").value=store.get("email","");$("lturl").value=store.get("lturl","");$("ltkey").value=store.get("ltkey","");
+$("auto").onchange=e=>store.set("auto",e.target.checked?"1":"0");
+$("cont").onchange=e=>store.set("cont",e.target.checked?"1":"0");
+$("rate").onchange=e=>store.set("rate",e.target.value);
+for(const id of ["email","lturl","ltkey"])$(id).onchange=e=>store.set(id,e.target.value.trim());
+function provUI(){const lt=$("prov").value==="lt";$("emailWrap").hidden=lt;$("ltWrap").hidden=!lt;$("ltKeyWrap").hidden=!lt}
+$("prov").onchange=e=>{store.set("prov",e.target.value);provUI()};provUI();
+$("gear").onclick=()=>{const s=$("settings").classList.toggle("show");$("gear").setAttribute("aria-expanded",s)};
+function sync(){
+  $("selA").value=A;$("selB").value=B;
+  $("labA").textContent=LANGS[A][0];$("labB").textContent=LANGS[B][0];
+  $("who").options[0].textContent=LANGS[A][0];$("who").options[1].textContent=LANGS[B][0];
+  store.set("A",A);store.set("B",B);
+}
+sync();
+$("selA").onchange=e=>{A=e.target.value;if(A===B)B=A==="en"?"vi":"en";sync()};
+$("selB").onchange=e=>{B=e.target.value;if(A===B)A=B==="en"?"vi":"en";sync()};
+$("swap").onclick=()=>{[A,B]=[B,A];sync()};
+
+/* ----- voices ----- */
+const synth=window.speechSynthesis||null;let voices=[];
+function loadVoices(){try{voices=synth?synth.getVoices():[]}catch(e){voices=[]}}
+if(synth){loadVoices();try{synth.addEventListener("voiceschanged",loadVoices)}catch(e){}}
+function voiceFor(code){
+  if(!voices.length)loadVoices();
+  const norm=v=>(v.lang||"").replace("_","-").toLowerCase();
+  for(const w of [LANGS[code][2],...(ALT[code]||[])].map(x=>x.toLowerCase())){const v=voices.find(v=>norm(v)===w);if(v)return v}
+  if(code==="yue")return null;
+  const p=LANGS[code][2].split("-")[0].toLowerCase();
+  return voices.find(v=>norm(v).split("-")[0]===p)||null;
+}
+let speaking=false;
+function speak(text,code){
+  return new Promise(res=>{
+    if(!synth){res(false);return}
+    const v=voiceFor(code);
+    try{
+      synth.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      if(v)u.voice=v;
+      u.lang=v?v.lang:LANGS[code][2];
+      u.rate=+$("rate").value;
+      let done=false;const end=()=>{if(done)return;done=true;speaking=false;res(true)};
+      u.onend=end;u.onerror=end;
+      speaking=true;synth.speak(u);
+      setTimeout(end,Math.max(8000,text.length*200));
+      if(!v)status("No "+LANGS[code][0]+" voice on this phone; it may sound wrong. Install one in your phone's speech settings.");
+    }catch(e){speaking=false;res(false)}
+  });
+}
+function unlock(){if(!synth||unlock.done)return;unlock.done=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;synth.speak(u)}catch(e){}}
+
+/* ----- translation ----- */
+function chunks(text){
+  // MyMemory takes up to ~500 bytes per request: split on sentence ends.
+  const enc=new TextEncoder(),out=[];let cur="";
+  for(const part of text.match(/[^.!?。！？؟\n]+[.!?。！？؟\n]*/g)||[text]){
+    if(enc.encode(cur+part).length>450&&cur){out.push(cur);cur=""}
+    if(enc.encode(part).length>450){for(const w of part.split(/(\s+)/)){if(enc.encode(cur+w).length>450&&cur){out.push(cur);cur=""}cur+=w}}
+    else cur+=part;
+  }
+  if(cur.trim())out.push(cur);
+  return out;
+}
+async function mymemory(text,from,to){
+  const res=[];
+  for(const c of chunks(text)){
+    const u=new URL("https://api.mymemory.translated.net/get");
+    u.searchParams.set("q",c.trim());
+    u.searchParams.set("langpair",LANGS[from][3]+"|"+LANGS[to][3]);
+    const em=$("email").value.trim();if(em)u.searchParams.set("de",em);
+    const r=await fetch(u.toString(),{method:"GET"});
+    if(!r.ok)throw new Error("Service error "+r.status);
+    const j=await r.json();
+    if(j.responseStatus&&+j.responseStatus!==200)throw new Error(j.responseDetails||"Service error");
+    // Prefer MyMemory's machine translation over crowd-sourced memory, which can be wrong.
+    const mt=(j.matches||[]).find(m=>/^MT!?$/i.test(m["created-by"]||"")||/^MT/i.test(m["created-by"]||""));
+    const t=(mt&&mt.translation)||(j.responseData&&j.responseData.translatedText);
+    if(!t||/MYMEMORY WARNING/i.test(t))throw new Error(t||"No translation");
+    res.push(t);
+  }
+  return res.join(" ");
+}
+async function libre(text,from,to){
+  const base=$("lturl").value.trim().replace(/\/+$/,"");
+  if(!/^https?:\/\//.test(base))throw new Error("Add your LibreTranslate URL in Settings.");
+  const r=await fetch(base+"/translate",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({q:text,source:LANGS[from][4],target:LANGS[to][4],format:"text",api_key:$("ltkey").value.trim()||undefined})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.translatedText)throw new Error(j.error||("Service error "+r.status));
+  return j.translatedText;
+}
+function decode(s){const t=document.createElement("textarea");t.innerHTML=s;return t.value}
+
+/* ----- cards ----- */
+let turns=[],bigCard=null;
+function addCard(text,side){
+  $("empty").style.display="none";
+  const el=document.createElement("article");el.className="turn "+(side==="B"?"b":"a");
+  const src=document.createElement("div");src.className="src";src.dir="auto";
+  src.textContent=LANGS[side==="A"?A:B][0]+": "+text;
+  const tr=document.createElement("div");tr.className="tr wait";tr.dir="auto";tr.textContent="Translating…";
+  const acts=document.createElement("div");acts.className="acts";
+  el.append(src,tr,acts);$("log").append(el);el.scrollIntoView({block:"end",behavior:"smooth"});
+  return {el,tr,acts};
+}
+async function translate(text,side){
+  const from=side==="A"?A:B,to=side==="A"?B:A;
+  const card=addCard(text,side);
+  status("Translating…");
+  try{
+    const raw=$("prov").value==="lt"?await libre(text,from,to):await mymemory(text,from,to);
+    const out=decode(raw).trim();
+    card.tr.classList.remove("wait");card.tr.textContent=out;card.tr.lang=LANGS[to][2];
+    const b1=document.createElement("button");b1.textContent="▶ Replay";b1.onclick=()=>{unlock();speak(out,to)};
+    const b2=document.createElement("button");b2.textContent="Show large";b2.onclick=()=>openBig(out,to);
+    card.acts.append(b1,b2);
+    turns.push({side,src:text,tr:out});
+    status("");
+    if($("auto").checked)await speak(out,to);
+    return true;
+  }catch(e){
+    card.tr.classList.remove("wait");card.tr.classList.add("err");
+    const msg=e&&e.message||"error";
+    card.tr.textContent=navigator.onLine===false?"No internet connection.":
+      /load failed|failed to fetch|networkerror/i.test(msg)?"Couldn't reach the translation service. If you opened this file in a preview or straight from Files, open it from its https:// web address in Safari or Chrome instead.":
+      "Couldn't translate: "+msg;
+    status("");return false;
+  }
+}
+
+/* ----- speech recognition ----- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,activeSide=null,finalText="",handsFree=false;
+function setMicUI(){$("micA").classList.toggle("on",activeSide==="A");$("micB").classList.toggle("on",activeSide==="B")}
+function listen(side){
+  if(!SR){status("This browser can't listen. Use Chrome on Android or Safari on iPhone, opened from an https:// address. You can still type below.");return}
+  if(speaking&&synth)synth.cancel();
+  stopListen(true);
+  finalText="";activeSide=side;setMicUI();
+  const code=side==="A"?A:B;
+  try{
+    rec=new SR();
+    rec.lang=LANGS[code][2];rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+    rec.onresult=e=>{
+      let interim="";finalText="";
+      for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript}
+      $("live").textContent=(finalText+" "+interim).trim();
+    };
+    rec.onerror=e=>{
+      if(e.error==="not-allowed"||e.error==="service-not-allowed")status("Microphone blocked. Allow the mic for this page in your browser settings (and on iPhone, turn on Siri & Dictation).");
+      else if(e.error==="no-speech")status("Didn't hear anything. Tap a mic to try again.");
+      else if(e.error==="language-not-supported")status(LANGS[code][0]+" speech isn't supported by this browser. Type instead.");
+      else if(e.error!=="aborted")status("Listening error: "+e.error);
+    };
+    rec.onend=async()=>{
+      const side0=activeSide;const said=(finalText||$("live").textContent).trim();
+      rec=null;activeSide=null;setMicUI();$("live").textContent="";
+      if(!said||!side0)return;
+      const ok=await translate(said,side0);
+      if(ok&&$("cont").checked&&handsFree){
+        const next=side0==="A"?"B":"A";
+        setTimeout(()=>{if(!activeSide&&handsFree)listen(next)},250);
+      }
+    };
+    rec.start();
+    status("Listening in "+LANGS[code][0]+"…");
+  }catch(e){activeSide=null;setMicUI();status("Couldn't start the mic: "+(e&&e.message||e))}
+}
+function stopListen(abort){
+  if(!rec)return;
+  const r=rec;
+  try{abort?(r.onend=null,r.abort()):r.stop()}catch(e){}
+  if(abort){rec=null;activeSide=null;setMicUI()}
+}
+for(const side of ["A","B"]){
+  $("mic"+side).onclick=()=>{
+    unlock();
+    if(activeSide===side){handsFree=false;stopListen(false);status("Stopped.");return}
+    handsFree=true;listen(side);
+  };
+}
+
+/* ----- typing ----- */
+$("form").addEventListener("submit",e=>{
+  e.preventDefault();unlock();
+  const t=$("txt").value.trim();if(!t)return;
+  $("txt").value="";$("txt").blur();
+  handsFree=false;translate(t,$("who").value);
+});
+$("txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
+
+/* ----- large view ----- */
+let bigT=null,bigL=null;
+function openBig(t,code){bigT=t;bigL=code;$("bigTxt").textContent=t;$("bigTxt").lang=LANGS[code][2];$("bigLang").textContent=LANGS[code][0];$("big").classList.remove("flip");$("big").classList.add("show")}
+$("bigFlip").onclick=()=>$("big").classList.toggle("flip");
+$("bigSay").onclick=()=>{unlock();if(bigT)speak(bigT,bigL)};
+$("bigClose").onclick=()=>$("big").classList.remove("show");
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("big").classList.remove("show")});
+
+if(!SR)status("Voice input isn't available in this browser. Open it in Chrome (Android) or Safari (iPhone) from an https:// address.");
+else if(!window.isSecureContext)status("Open this page from an https:// address so the mic can work.");
+}
+</script>
+</body>
+</html>
